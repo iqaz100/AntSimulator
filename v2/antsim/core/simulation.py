@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import random
 
+from antsim.behavior.profiles import EXPLORER, FORAGER
 from antsim.behavior.states import SearchingState
 from antsim.core.vector import Vec2
 from antsim.core.world import World
@@ -47,7 +48,8 @@ class Simulation:
                 random.uniform(0.0, 2.0 * math.pi),
                 random.uniform(0.0, nest.radius),
             )
-            self.world.ants.append(Ant(nest.position + offset, SearchingState()))
+            profile = EXPLORER if random.random() < self.config.explorer_ratio else FORAGER
+            self.world.ants.append(Ant(nest.position + offset, SearchingState(), profile))
 
     def _spawn_food(self) -> None:
         cfg = self.config
@@ -74,6 +76,15 @@ class Simulation:
             self._spawn_ants(target - current)
         elif target < current:
             del self.world.ants[target:]
+
+    def set_explorer_ratio(self, ratio: float) -> None:
+        """Ustawia odsetek eksploratorów i przelicza role w istniejącej kolonii."""
+        ratio = max(0.0, min(1.0, ratio))
+        self.config.explorer_ratio = ratio
+        ants = self.world.ants
+        explorers = round(len(ants) * ratio)
+        for index, ant in enumerate(ants):
+            ant.profile = EXPLORER if index < explorers else FORAGER
 
     def add_food_at(self, position: Vec2) -> None:
         cfg = self.config

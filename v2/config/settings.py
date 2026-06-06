@@ -26,6 +26,7 @@ class SimulationConfig:
     # --- Kolonia ---
     ant_count: int = 120
     nest_radius: float = 26.0
+    explorer_ratio: float = 0.10  # odsetek mrówek-eksploratorów (reszta to robotnice)
 
     # --- Ruch mrówki ---
     ant_speed: float = 55.0          # px/s
@@ -87,3 +88,5 @@ class SimulationConfig:
             raise ValueError("ant_count nie może być ujemne")
         if not 0.0 <= self.trail_rejoin_chance <= 1.0:
             raise ValueError("trail_rejoin_chance musi być w zakresie [0, 1]")
+        if not 0.0 <= self.explorer_ratio <= 1.0:
+            raise ValueError("explorer_ratio musi być w zakresie [0, 1]")

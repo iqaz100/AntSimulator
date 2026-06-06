@@ -34,11 +34,17 @@ Sterowanie:
 | **PPM**        | Postaw przeszkodę (przytrzymaj, by malować ścianę) |
 
 Panel sterowania (prawy górny róg, `TAB` chowa) pozwala zmieniać na żywo: liczbę
-mrówek, prędkość, parowanie i dyfuzję feromonów, siłę i wagę feromonu oraz
-„trzymanie szlaku", a także przełączać warstwy feromonów i wskaźnik kierunku.
+mrówek, **% eksploratorów**, prędkość, parowanie i dyfuzję feromonów, siłę i wagę
+feromonu oraz „trzymanie szlaku", a także przełączać warstwy feromonów i wskaźnik
+kierunku.
 
 Wykresy w czasie (lewy dolny róg, `S` chowa) pokazują: tempo dostarczeń na minutę,
-liczebność kolonii, łączną ilość zebranego jedzenia oraz wydajność na mrówkę.
+liczebność kolonii, łączną ilość zebranego jedzenia, wydajność na mrówkę oraz
+średni czas powrotu jedzenie→gniazdo (miara długości trasy — spada, gdy szlak się
+optymalizuje).
+
+Mrówki na czerwono szukają jedzenia, **na niebiesko to eksploratorzy** (szukają
+skrótów), a na żółto niosą jedzenie do gniazda.
 
 ## Jak działają mrówki
 
@@ -178,7 +184,7 @@ stąd domyślna wartość `1.0`.
 - [x] Etap 6 — statystyki i wykresy w czasie
 - [ ] Etap 7 — życie kolonii (głód, narodziny, drapieżniki) — *pominięty na życzenie*
 - [x] Etap 8 — wydajność, hardening, dokumentacja
-- [ ] Etap 9 — eksploratorzy vs. szlak: optymalizacja (skracanie) tras
+- [x] Etap 9 — eksploratorzy vs. szlak: optymalizacja (skracanie) tras
 - [ ] Etap 10 — debug: powrót inną trasą niż dojście (weryfikacja błędu)
 
 ### Etap 9 — eksploratorzy vs. mrówki podążające szlakiem (optymalizacja tras)
@@ -209,6 +215,22 @@ które przeniosłoby ruch na krótszą trasę.
   (round-trip) lub długość szlaku w czasie, by potwierdzić skracanie trasy.
 - **Testy:** przydział ról wg proporcji; eksplorator błądzi bardziej (mniejszy
   wpływ feromonu na kierunek) niż robotnica.
+
+**Zrealizowane:** role `AntProfile` (FORAGER/EXPLORER) z mnożnikami sterowania,
+`explorer_ratio` (domyślnie 10%) + suwak „Eksploratorzy %" w panelu
+(`set_explorer_ratio` przelicza role na żywo), eksploratorzy rysowani na niebiesko,
+metryka „czas powrotu" w `StatsCollector` + wykres. Pomiar (4 ziarna, okno
+120–180 s, otwarte pole) potwierdził dobór 10%:
+
+| % eksploratorów | śr. czas powrotu | dostarczone/min |
+|----------------:|-----------------:|----------------:|
+| 0%              | 29.6 s           | 128             |
+| **10%**         | **25.3 s**       | **139**         |
+| 30%             | 48.2 s           | 58              |
+
+10% skraca powrót (~−14%) i podnosi przepływ (~+8%); 30% to za dużo (mrówki nie
+trzymają szlaku, kolonia traci spójność). Badanie powtórzysz przez
+`python -m experiments.benchmark --param explorer_ratio --values 0 0.1 0.3`.
 
 ### Etap 10 — debug: powrót inną trasą niż dojście (weryfikacja)
 

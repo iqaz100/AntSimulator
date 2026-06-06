@@ -71,14 +71,15 @@ class AntState:
     def _compose_direction(self, ant: "Ant", world: "World", seek_target: Vec2 | None) -> Vec2:
         """Składa składowe sterowania w jeden pożądany kierunek (znormalizowany)."""
         cfg = world.config
+        profile = ant.profile
         desired = ant.heading * cfg.momentum_weight
-        desired = desired + steering.wander(ant.heading) * cfg.wander_weight
+        desired = desired + steering.wander(ant.heading) * (cfg.wander_weight * profile.wander_mult)
 
         ph_dir, ph_strength = steering.follow_pheromone(
             world.pheromones, self.sense_layer, ant.position, ant.heading, cfg
         )
         if ph_strength > cfg.pheromone_sense_threshold:
-            weight = cfg.pheromone_weight * min(1.0, ph_strength / cfg.deposit_max)
+            weight = cfg.pheromone_weight * profile.pheromone_mult * min(1.0, ph_strength / cfg.deposit_max)
             desired = desired + ph_dir * weight
 
         if seek_target is not None:
@@ -103,11 +104,11 @@ class SearchingState(AntState):
 
     def on_enter(self, ant: "Ant", world: "World") -> None:
         super().on_enter(ant, world)
-        # Część mrówek wychodzi wzdłuż istniejącego szlaku FOOD (widoczne "używanie"
-        # szlaku w obie strony), reszta rusza promieniście — to zachowuje
-        # eksplorację i wydajność kolonii (patrz trail_rejoin_chance).
+        # Eksplorator zawsze wychodzi "w teren" (szuka skrótów). Robotnica z pewnym
+        # prawdopodobieństwem wskakuje na istniejący szlak FOOD, inaczej rusza
+        # promieniście (zachowanie eksploracji/wydajności — patrz trail_rejoin_chance).
         away = (ant.position - world.nest.position).normalized()
-        if random.random() < world.config.trail_rejoin_chance:
+        if not ant.profile.explores_on_exit and random.random() < world.config.trail_rejoin_chance:
             self._orient_along_trail(ant, world, fallback=away)
         elif away.length_sq() > 0.0:
             ant.heading = away

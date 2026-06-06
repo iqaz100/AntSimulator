@@ -11,6 +11,7 @@ import math
 import random
 from typing import TYPE_CHECKING
 
+from antsim.behavior.profiles import FORAGER, AntProfile
 from antsim.core.vector import Vec2, wrap_to_pi
 
 if TYPE_CHECKING:
@@ -19,12 +20,13 @@ if TYPE_CHECKING:
 
 
 class Ant:
-    def __init__(self, position: Vec2, state: "AntState") -> None:
+    def __init__(self, position: Vec2, state: "AntState", profile: AntProfile = FORAGER) -> None:
         self.position = position
         self.heading = Vec2.from_angle(random.uniform(0.0, 2.0 * math.pi))
         self.has_food = False
         self.time_since_goal = 0.0
         self.state = state
+        self.profile = profile
 
     def set_state(self, state: "AntState", world: "World") -> None:
         self.state = state

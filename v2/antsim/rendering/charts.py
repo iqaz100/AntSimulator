@@ -68,6 +68,7 @@ class ChartPanel:
             ("Populacja", lambda h: [float(s.population) for s in h], (120, 170, 240), "{:.0f}"),
             ("Lacznie jedzenia", lambda h: [float(s.cumulative_food) for s in h], (240, 210, 110), "{:.0f}"),
             ("Wydajnosc /mrowke", lambda h: [s.efficiency for s in h], (240, 150, 90), "{:.2f}"),
+            ("Powrot do gniazda [s]", lambda h: [s.avg_return_time for s in h], (200, 140, 230), "{:.1f}"),
         ]
 
     def draw(self, surface: pygame.Surface) -> None:
