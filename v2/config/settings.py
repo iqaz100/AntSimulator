@@ -67,7 +67,7 @@ class SimulationConfig:
     obstacle_place_size: float = 56.0       # bok przeszkody stawianej myszką [px]
 
     # --- Jedzenie ---
-    food_source_count: int = 3
+    food_source_count: int = 1
     food_amount: int = 1200
     food_radius: float = 34.0
     food_min_distance_from_nest: float = 240.0
