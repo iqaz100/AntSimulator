@@ -30,7 +30,8 @@ class SimulationConfig:
 
     # --- Ruch mrówki ---
     ant_speed: float = 55.0          # px/s
-    ant_max_turn: float = 7.0        # maksymalna prędkość skrętu [rad/s]
+    turn_radius: float = 8.0         # min. promień skrętu [px] — niezależny od prędkości,
+                                     # dzięki czemu mrówka zakręca równie ciasno przy 55 i 1000 px/s
     perception_radius: float = 36.0  # zasięg "wzroku" (jedzenie, gniazdo)
 
     # Wagi składowych pożądanego kierunku (steering).
@@ -90,3 +91,5 @@ class SimulationConfig:
             raise ValueError("trail_rejoin_chance musi być w zakresie [0, 1]")
         if not 0.0 <= self.explorer_ratio <= 1.0:
             raise ValueError("explorer_ratio musi być w zakresie [0, 1]")
+        if self.turn_radius <= 0:
+            raise ValueError("turn_radius musi być dodatni")

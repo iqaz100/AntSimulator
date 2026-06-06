@@ -244,7 +244,7 @@ trzymają szlaku, kolonia traci spójność). Badanie powtórzysz przez
 2. `ReturningState.on_enter` ustawia kurs **wprost na gniazdo**; jeśli szlak HOME
    przy jedzeniu jest słaby/rozwidlony, czujniki mogą złapać inną gałąź i poprowadzić
    mrówkę naokoło.
-3. Limit skrętu (`ant_max_turn`) przy ~180° zawróceniu na jedzeniu może powodować
+3. Limit skrętu (`turn_radius`) przy ~180° zawróceniu na jedzeniu może powodować
    „okrążanie" zamiast zawrotu.
 4. Artefakt gradientu HOME w pobliżu jedzenia (pętla/stary depozyt) wskazujący zły
    kierunek.

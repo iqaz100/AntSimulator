@@ -65,6 +65,26 @@ def test_resize_clamps_entities_when_shrinking():
     assert 0.0 <= sim.world.nest.position.x <= 300
 
 
+def test_high_speed_ant_still_reaches_nest():
+    # Przy stałym promieniu skrętu szybka mrówka musi umieć zawrócić i trafić do
+    # gniazda (przy stałej prędkości kątowej orbitowałaby wokół niego).
+    from antsim.behavior.states import ReturningState
+    from antsim.entities.ant import Ant
+
+    cfg = SimulationConfig(width=400, height=400, ant_count=0, food_source_count=0, ant_speed=1000.0)
+    sim = Simulation(cfg, seed=1)
+    nest = sim.world.nest
+    ant = Ant(Vec2(nest.position.x, nest.position.y + 30), ReturningState())  # w zasięgu wzroku
+    ant.has_food = True
+    ant.heading = Vec2(0, 1)  # skierowana od gniazda (w dół)
+    sim.world.ants.append(ant)
+
+    for _ in range(40):
+        sim.step(1.0 / 60.0)
+
+    assert nest.food_stored >= 1
+
+
 def test_invalid_config_raises():
     for kwargs in ({"width": 0}, {"cell_size": 0}, {"ant_count": -1},
                    {"trail_rejoin_chance": 1.5}):

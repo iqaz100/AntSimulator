@@ -43,7 +43,10 @@ class Ant:
         current_angle = self.heading.angle()
         diff = wrap_to_pi(target_angle - current_angle)
 
-        max_step = cfg.ant_max_turn * dt
+        # Limit skrętu wynikający ze stałego promienia: dθ = przebyta droga / promień.
+        # Dzięki temu mrówka zakręca tak samo ciasno przy każdej prędkości
+        # (przy stałym kącie/s szybkie mrówki orbitowałyby wokół gniazda).
+        max_step = (cfg.ant_speed * dt) / cfg.turn_radius
         diff = max(-max_step, min(max_step, diff))
         self.heading = Vec2.from_angle(current_angle + diff)
 
