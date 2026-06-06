@@ -141,6 +141,7 @@ class ControlPanel:
         slider("Mrowki", lambda: len(world.ants), lambda v: sim.set_population(int(v)), 0, 400, "{:.0f}")
         slider("Eksploratorzy %", lambda: cfg.explorer_ratio * 100, lambda v: sim.set_explorer_ratio(v / 100.0), 0, 100, "{:.0f}")
         slider("Predkosc", lambda: cfg.ant_speed, lambda v: setattr(cfg, "ant_speed", v), 10, 140, "{:.0f}")
+        slider("Szybkosc x", lambda: cfg.simulation_speed, lambda v: setattr(cfg, "simulation_speed", max(1, int(v))), 1, 1000, "{:.0f}")
         slider("Parowanie", lambda: grid.evaporation, lambda v: setattr(grid, "evaporation", v), 0.0, 0.5)
         slider("Dyfuzja", lambda: grid.diffusion, lambda v: setattr(grid, "diffusion", v), 0.0, 0.3)
         slider("Sila feromonu", lambda: cfg.deposit_amount, lambda v: setattr(cfg, "deposit_amount", v), 0, 255, "{:.0f}")
