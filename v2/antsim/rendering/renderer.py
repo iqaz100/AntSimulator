@@ -30,7 +30,7 @@ class Renderer:
         self.config = config
         self.font = pygame.font.Font(None, 26)
 
-    def draw(self, world: World, fps: float, steps: int = 1) -> None:
+    def draw(self, world: World, fps: float) -> None:
         self.surface.fill(self.config.background_color)
         if self.config.show_pheromones:
             self._draw_pheromones(world)
@@ -38,7 +38,7 @@ class Renderer:
         self._draw_food(world)
         self._draw_nest(world)
         self._draw_ants(world)
-        self._draw_hud(world, fps, steps)
+        self._draw_hud(world, fps)
 
     def _draw_pheromones(self, world: World) -> None:
         grid = world.pheromones
@@ -91,16 +91,10 @@ class Renderer:
                 end = ant.position + ant.heading * 7.0
                 pygame.draw.line(self.surface, _HEADING_COLOR, (x, y), (int(end.x), int(end.y)), 1)
 
-    def _draw_hud(self, world: World, fps: float, steps: int = 1) -> None:
-        # Rzeczywisty mnożnik = kroki/klatkę * klatki/s / kroki_na_sekundę_czasu_rzecz.
-        effective = steps * fps / self.config.fps
-        speed = f"x{self.config.simulation_speed}"
-        if self.config.simulation_speed > 1:
-            speed += f" (~{effective:.0f}x real)"
+    def _draw_hud(self, world: World, fps: float) -> None:
         text = (
             f"Mrowki: {len(world.ants)}  |  Jedzenie w gniezdzie: {world.nest.food_stored}"
-            f"  |  Przeszkody: {len(world.obstacles)}  |  Szybkosc: {speed}"
-            f"  |  FPS: {fps:4.0f}"
+            f"  |  Przeszkody: {len(world.obstacles)}  |  FPS: {fps:4.0f}"
         )
         self.surface.blit(self.font.render(text, True, _TEXT_COLOR), (10, 10))
 

@@ -34,14 +34,9 @@ Sterowanie:
 | **PPM**        | Postaw przeszkodę (przytrzymaj, by malować ścianę) |
 
 Panel sterowania (prawy górny róg, `TAB` chowa) pozwala zmieniać na żywo: liczbę
-mrówek, **% eksploratorów**, prędkość, **przyspieszenie symulacji (×1–1000)**,
-parowanie i dyfuzję feromonów, siłę i wagę feromonu oraz „trzymanie szlaku", a także
-przełączać warstwy feromonów i wskaźnik kierunku.
-
-> Przyspieszenie realizujemy liczbą kroków modelu na klatkę (stały krok czasu — bez
-> „teleportowania" mrówek). Jeden klatkowy budżet czasu chroni responsywność, więc
-> przy bardzo dużych mnożnikach faktyczne tempo ogranicza moc CPU (im mniej mrówek,
-> tym szybciej). HUD pokazuje obok ustawienia rzeczywisty mnożnik, np. `x1000 (~12x real)`.
+mrówek, **% eksploratorów**, prędkość mrówek (0–1000 px/s), parowanie i dyfuzję
+feromonów, siłę i wagę feromonu oraz „trzymanie szlaku", a także przełączać warstwy
+feromonów i wskaźnik kierunku.
 
 Wykresy w czasie (lewy dolny róg, `S` chowa) pokazują: tempo dostarczeń na minutę,
 liczebność kolonii, łączną ilość zebranego jedzenia, wydajność na mrówkę oraz

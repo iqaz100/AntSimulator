@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import os
 import sys
-import time
 
 # Pozwala uruchomić "python main.py" z katalogu v2 (pakiety: antsim, config).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -26,8 +25,8 @@ from antsim.rendering.renderer import Renderer
 from antsim.rendering.ui import ControlPanel
 from config.settings import SimulationConfig
 
+_MAX_DT = 0.05  # zabezpieczenie przed skokiem czasu po zacięciu (s)
 _ANTS_PER_KEYPRESS = 20
-_STEP_BUDGET = 0.10  # maks. czas na kroki modelu w jednej klatce (s) — chroni responsywność
 
 
 def run() -> None:
@@ -48,7 +47,7 @@ def run() -> None:
 
     running = True
     while running:
-        clock.tick(config.fps)
+        dt = min(clock.tick(config.fps) / 1000.0, _MAX_DT)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -77,33 +76,13 @@ def run() -> None:
                 _handle_world_mouse(event, simulation)
 
         _handle_mouse_paint(simulation, panel)
-        steps = _step_simulation(simulation, config)
-        renderer.draw(simulation.world, clock.get_fps(), steps)
+        simulation.step(dt)
+        renderer.draw(simulation.world, clock.get_fps())
         charts.draw(screen)
         panel.draw(screen)
         pygame.display.flip()
 
     pygame.quit()
-
-
-def _step_simulation(simulation: Simulation, config: SimulationConfig) -> int:
-    """Wykonuje do ``simulation_speed`` kroków modelu na klatkę (stały dt).
-
-    Przyspieszenie czasu realizujemy liczbą kroków, nie powiększaniem dt (duże dt
-    powodowałoby przeskakiwanie mrówek przez ściany i jedzenie). Limit czasu chroni
-    responsywność — przy bardzo dużych mnożnikach tempo ogranicza moc CPU.
-    Zwraca liczbę faktycznie wykonanych kroków.
-    """
-    fixed_dt = 1.0 / config.fps
-    target = max(1, int(config.simulation_speed))
-    deadline = time.perf_counter() + _STEP_BUDGET
-    done = 0
-    while done < target:
-        simulation.step(fixed_dt)
-        done += 1
-        if done < target and time.perf_counter() >= deadline:
-            break
-    return done
 
 
 def _set_display(simulation: Simulation, renderer: Renderer, panel: ControlPanel,

@@ -22,7 +22,6 @@ class SimulationConfig:
     width: int = 1200
     height: int = 800
     fps: int = 60
-    simulation_speed: int = 1  # ile kroków modelu na klatkę (przyspieszenie czasu)
 
     # --- Kolonia ---
     ant_count: int = 120
@@ -91,5 +90,3 @@ class SimulationConfig:
             raise ValueError("trail_rejoin_chance musi być w zakresie [0, 1]")
         if not 0.0 <= self.explorer_ratio <= 1.0:
             raise ValueError("explorer_ratio musi być w zakresie [0, 1]")
-        if self.simulation_speed < 1:
-            raise ValueError("simulation_speed musi być >= 1")

@@ -67,7 +67,7 @@ def test_resize_clamps_entities_when_shrinking():
 
 def test_invalid_config_raises():
     for kwargs in ({"width": 0}, {"cell_size": 0}, {"ant_count": -1},
-                   {"trail_rejoin_chance": 1.5}, {"simulation_speed": 0}):
+                   {"trail_rejoin_chance": 1.5}):
         try:
             SimulationConfig(**kwargs)
         except ValueError:
