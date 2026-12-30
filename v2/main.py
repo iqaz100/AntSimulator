@@ -65,8 +65,8 @@ def run() -> None:
                     fullscreen = not fullscreen
                     if fullscreen:
                         windowed_size = (config.width, config.height)
-                        info = pygame.display.Info()
-                        size, flags = (info.current_w, info.current_h), pygame.FULLSCREEN
+                        # display.Info() po set_mode zwraca rozmiar okna, nie pulpitu.
+                        size, flags = pygame.display.get_desktop_sizes()[0], pygame.FULLSCREEN
                     else:
                         size, flags = windowed_size, pygame.RESIZABLE
                     screen, panel = _set_display(simulation, renderer, panel, size, flags)

@@ -13,6 +13,7 @@ import pygame
 from antsim.core.world import World
 
 _ANT_SEARCHING = (235, 90, 70)
+_ANT_EXPLORER = (90, 200, 235)
 _ANT_CARRYING = (245, 200, 70)
 _NEST_COLOR = (150, 110, 70)
 _FOOD_COLOR = (120, 220, 120)
@@ -78,7 +79,12 @@ class Renderer:
 
     def _draw_ants(self, world: World) -> None:
         for ant in world.ants:
-            color = _ANT_CARRYING if ant.has_food else _ANT_SEARCHING
+            if ant.has_food:
+                color = _ANT_CARRYING
+            elif ant.profile.explores_on_exit:
+                color = _ANT_EXPLORER
+            else:
+                color = _ANT_SEARCHING
             x, y = int(ant.position.x), int(ant.position.y)
             pygame.draw.circle(self.surface, color, (x, y), 3)
             if self.config.show_heading:
@@ -87,10 +93,10 @@ class Renderer:
 
     def _draw_hud(self, world: World, fps: float) -> None:
         text = (
-            f"Mrowki: {len(world.ants)}  |  Jedzenie w gniezdzie: {world.nest.food_stored}"
+            f"Mrówki: {len(world.ants)}  |  Jedzenie w gnieździe: {world.nest.food_stored}"
             f"  |  Przeszkody: {len(world.obstacles)}  |  FPS: {fps:4.0f}"
         )
         self.surface.blit(self.font.render(text, True, _TEXT_COLOR), (10, 10))
 
-        hint = "LPM: jedzenie  PPM: przeszkoda  SPACJA: +mrowki  R: przeszkody  C: feromony  TAB: panel  F11: pelny ekran"
+        hint = "LPM: jedzenie  PPM: przeszkoda  SPACJA: +mrówki  R: przeszkody  C: feromony  TAB: panel  F11: pełny ekran"
         self.surface.blit(self.font.render(hint, True, _HINT_COLOR), (10, self.config.height - 26))

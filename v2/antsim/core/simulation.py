@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import random
 
+from antsim.behavior.profiles import EXPLORER, FORAGER
 from antsim.behavior.states import SearchingState
 from antsim.core.vector import Vec2
 from antsim.core.world import World
@@ -18,6 +19,10 @@ from antsim.entities.obstacle import Obstacle
 from antsim.pheromones.grid import PheromoneGrid
 from antsim.stats.collector import StatsCollector
 from config.settings import SimulationConfig
+
+# Najdłuższy ruch mrówki w jednym podkroku [px]. Bez podziału szybka mrówka
+# (suwak do 1000 px/s) przeskakiwałaby narożniki przeszkód i wąskie szlaki.
+_MAX_MOVE_PER_SUBSTEP = 8.0
 
 
 class Simulation:
@@ -47,7 +52,16 @@ class Simulation:
                 random.uniform(0.0, 2.0 * math.pi),
                 random.uniform(0.0, nest.radius),
             )
-            self.world.ants.append(Ant(nest.position + offset, SearchingState()))
+            position = self.world.nearest_free_point(nest.position + offset)
+            self.world.ants.append(Ant(position, SearchingState()))
+        self._assign_roles()
+
+    def _assign_roles(self) -> None:
+        """Utrzymuje dokładny odsetek eksploratorów w całej kolonii."""
+        ants = self.world.ants
+        explorers = round(len(ants) * self.config.explorer_ratio)
+        for index, ant in enumerate(ants):
+            ant.profile = EXPLORER if index < explorers else FORAGER
 
     def _spawn_food(self) -> None:
         cfg = self.config
@@ -73,17 +87,39 @@ class Simulation:
         if target > current:
             self._spawn_ants(target - current)
         elif target < current:
+            removed = self.world.ants[target:]
             del self.world.ants[target:]
+            for ant in removed:
+                self.world.events.emit("ant_removed", ant=ant)
+            self._assign_roles()
+
+    def set_explorer_ratio(self, ratio: float) -> None:
+        """Ustawia odsetek eksploratorów i przelicza role w istniejącej kolonii."""
+        self.config.explorer_ratio = max(0.0, min(1.0, ratio))
+        self._assign_roles()
 
     def add_food_at(self, position: Vec2) -> None:
+        """Stawia źródło jedzenia (w całości na planszy); pomija wnętrze przeszkody."""
         cfg = self.config
+        position = self._clamp_to_board(position, cfg.food_radius)
+        if self.world.point_in_obstacle(position):
+            return
         self.world.foods.append(Food(position, cfg.food_amount, cfg.food_radius))
+
+    def _clamp_to_board(self, point: Vec2, margin: float = 0.0) -> Vec2:
+        """Przycina punkt do planszy z marginesem (na ciasnej planszy: do środka)."""
+        def clamp(value: float, size: float) -> float:
+            edge = min(margin, size / 2.0)
+            return max(edge, min(size - edge, value))
+
+        return Vec2(clamp(point.x, self.config.width), clamp(point.y, self.config.height))
 
     def add_obstacle_at(self, position: Vec2) -> None:
         """Stawia kwadratową przeszkodę wyśrodkowaną na punkcie.
 
-        Pomija miejsce na gnieździe oraz punkty już pokryte przeszkodą — dzięki
-        temu trzymanie PPM maluje ścianę bez nakładania duplikatów co klatkę.
+        Pomija miejsce na gnieździe, środek źródła jedzenia oraz punkty już pokryte
+        przeszkodą — dzięki temu trzymanie PPM maluje ścianę bez nakładania
+        duplikatów co klatkę. Mrówki z zajętego miejsca są wypychane na zewnątrz.
         """
         cfg = self.config
         size = cfg.obstacle_place_size
@@ -91,16 +127,23 @@ class Simulation:
             return
         if self.world.point_in_obstacle(position):
             return
-        self.world.obstacles.append(
-            Obstacle(position.x - size / 2.0, position.y - size / 2.0, size, size)
-        )
+        obstacle = Obstacle(position.x - size / 2.0, position.y - size / 2.0, size, size)
+        if any(obstacle.contains(food.position) for food in self.world.foods):
+            return
+        self.world.obstacles.append(obstacle)
+        self._free_trapped_ants()
+
+    def _free_trapped_ants(self) -> None:
+        for ant in self.world.ants:
+            ant.position = self.world.nearest_free_point(ant.position)
 
     def resize(self, width: int, height: int) -> None:
         """Dopasowuje świat do nowych wymiarów okna (np. pełny ekran).
 
         Buduje nową siatkę feromonów, przenosząc nakładający się fragment starej
-        (szlaki nie znikają przy zmianie rozmiaru), oraz przycina pozycje mrówek
-        i gniazda do nowych granic.
+        (szlaki nie znikają przy zmianie rozmiaru), oraz przycina pozycje mrówek,
+        gniazda i jedzenia do nowych granic. Przeszkody spoza planszy oraz te, na
+        które nasunęło się gniazdo lub jedzenie, są usuwane.
         """
         width = max(1, int(width))
         height = max(1, int(height))
@@ -117,11 +160,19 @@ class Simulation:
         new_grid.grid[:, :rows, :cols] = old.grid[:, :rows, :cols]
         self.world.pheromones = new_grid
 
-        clamp = lambda v, hi: max(0.0, min(hi, v))
-        for ant in self.world.ants:
-            ant.position = Vec2(clamp(ant.position.x, width), clamp(ant.position.y, height))
         nest = self.world.nest
-        nest.position = Vec2(clamp(nest.position.x, width), clamp(nest.position.y, height))
+        nest.position = self._clamp_to_board(nest.position, nest.radius)
+        for food in self.world.foods:
+            food.position = self._clamp_to_board(food.position, food.radius)
+        self.world.obstacles = [
+            obstacle for obstacle in self.world.obstacles
+            if obstacle.x < width and obstacle.y < height
+            and obstacle.distance_to(nest.position) > nest.radius
+            and not any(obstacle.contains(food.position) for food in self.world.foods)
+        ]
+        for ant in self.world.ants:
+            ant.position = self._clamp_to_board(ant.position)
+        self._free_trapped_ants()
 
     def clear_obstacles(self) -> None:
         self.world.obstacles.clear()
@@ -132,8 +183,10 @@ class Simulation:
     # --- Krok symulacji ---
 
     def step(self, dt: float) -> None:
-        for ant in self.world.ants:
-            ant.update(self.world, dt)
+        substeps = max(1, math.ceil(self.config.ant_speed * dt / _MAX_MOVE_PER_SUBSTEP))
+        for _ in range(substeps):
+            for ant in self.world.ants:
+                ant.update(self.world, dt / substeps)
         self.world.pheromones.update(dt)
         self._prune_depleted_food()
         self.stats.tick(dt, self.world)

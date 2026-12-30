@@ -34,11 +34,17 @@ Sterowanie:
 | **PPM**        | Postaw przeszkodę (przytrzymaj, by malować ścianę) |
 
 Panel sterowania (prawy górny róg, `TAB` chowa) pozwala zmieniać na żywo: liczbę
-mrówek, prędkość, parowanie i dyfuzję feromonów, siłę i wagę feromonu oraz
-„trzymanie szlaku", a także przełączać warstwy feromonów i wskaźnik kierunku.
+mrówek, **% eksploratorów**, prędkość mrówek (0–1000 px/s), parowanie i dyfuzję
+feromonów, siłę i wagę feromonu, **pamięć kierunku** do gniazda oraz „trzymanie szlaku", a także przełączać warstwy
+feromonów i wskaźnik kierunku.
 
 Wykresy w czasie (lewy dolny róg, `S` chowa) pokazują: tempo dostarczeń na minutę,
-liczebność kolonii, łączną ilość zebranego jedzenia oraz wydajność na mrówkę.
+liczebność kolonii, łączną ilość zebranego jedzenia, wydajność na mrówkę oraz
+średni czas powrotu jedzenie→gniazdo (miara długości trasy — spada, gdy szlak się
+optymalizuje).
+
+Mrówki na czerwono szukają jedzenia, **na niebiesko to eksploratorzy** (szukają
+skrótów), a na żółto niosą jedzenie do gniazda.
 
 ## Jak działają mrówki
 
@@ -57,7 +63,12 @@ Zachowanie opisuje **maszyna stanów**:
 
 Mrówka wykrywa feromon **trzema czujnikami** (lewo / środek / prawo) i skręca ku
 najsilniejszemu sygnałowi. Siła zostawianego śladu maleje z czasem od ostatniego
-celu — dzięki temu powstaje gradient prowadzący do źródła.
+celu — dzięki temu powstaje gradient prowadzący do źródła. Kolejne przejścia
+*odświeżają* komórkę do silniejszej z wartości, a nie sumują się (suma nasycała
+siatkę i kasowała gradient).
+
+Wracająca mrówka ma też słabą **pamięć kierunku** do gniazda
+(`home_vector_weight`) — odpowiednik integracji drogi u prawdziwych mrówek.
 
 Feromony żyją na **siatce numpy** (dwie warstwy). Co krok parują (zanikają) i
 opcjonalnie dyfundują (rozmycie).
@@ -99,20 +110,21 @@ python run_tests.py        # wbudowany runner (bez zależności)
 python -m pytest           # alternatywnie, jeśli masz pytest
 ```
 
-37 testów pokrywa czystą logikę: wektory, siatkę feromonów, steering, maszynę
+Testy pokrywają czystą logikę: wektory, siatkę feromonów, steering, maszynę
 stanów, przeszkody, UI, statystyki oraz przebieg integracyjny (niezmienniki:
 mrówki w granicach planszy i poza przeszkodami).
 
 ## Wydajność
 
 Symulacja i render są rozdzielone; model jest tani, a koszt rośnie liniowo z
-liczbą mrówek. Pomiar (pełna klatka: krok + render, okno 1200×800):
+liczbą mrówek. Pomiar (pełna klatka: krok + render, okno 1200×800,
+6 przeszkód, wykresy i panel włączone):
 
 | Mrówki | ms / klatkę | ~FPS |
 |-------:|------------:|-----:|
-| 120    | 4.0         | 249  |
-| 400    | 9.0         | 111  |
-| 800    | 16.0        | 63   |
+| 120    | 4.8         | 209  |
+| 400    | 9.3         | 108  |
+| 800    | 15.3        | 65   |
 
 Siatka feromonów (parowanie + dyfuzja, wektorowo w numpy) to ~0.4 ms/klatkę i nie
 jest wąskim gardłem. Pętla jest ograniczona do `fps` z konfiguracji.
@@ -152,9 +164,13 @@ python -m experiments.benchmark --param ant_count --values 60 120 240 --duration
 ```
 
 Parametry: `--param` (dowolne pole `SimulationConfig`), `--values` (lista wartości
-do porównania), `--seeds`, `--duration`, `--warmup`.
+do porównania), `--seeds`, `--duration`, `--warmup`, `--jobs` (procesy równoległe,
+domyślnie połowa rdzeni; nie wpływa na wynik).
 
 ### Przykładowy wynik (10 ziaren)
+
+> Liczby tutaj i w tabeli Etapu 9 pochodzą sprzed poprawek modelu z Etapu 10 —
+> wartości bezwzględne są dziś inne.
 
 ```
 trail_rejoin_chance | przeplyw [dostarcz./min] | calosc @240s
@@ -178,8 +194,8 @@ stąd domyślna wartość `1.0`.
 - [x] Etap 6 — statystyki i wykresy w czasie
 - [ ] Etap 7 — życie kolonii (głód, narodziny, drapieżniki) — *pominięty na życzenie*
 - [x] Etap 8 — wydajność, hardening, dokumentacja
-- [ ] Etap 9 — eksploratorzy vs. szlak: optymalizacja (skracanie) tras
-- [ ] Etap 10 — debug: powrót inną trasą niż dojście (weryfikacja błędu)
+- [x] Etap 9 — eksploratorzy vs. szlak: optymalizacja (skracanie) tras
+- [x] Etap 10 — debug: powrót inną trasą niż dojście (błąd potwierdzony i naprawiony)
 
 ### Etap 9 — eksploratorzy vs. mrówki podążające szlakiem (optymalizacja tras)
 
@@ -210,6 +226,22 @@ które przeniosłoby ruch na krótszą trasę.
 - **Testy:** przydział ról wg proporcji; eksplorator błądzi bardziej (mniejszy
   wpływ feromonu na kierunek) niż robotnica.
 
+**Zrealizowane:** role `AntProfile` (FORAGER/EXPLORER) z mnożnikami sterowania,
+`explorer_ratio` (domyślnie 10%) + suwak „Eksploratorzy %" w panelu
+(`set_explorer_ratio` przelicza role na żywo), eksploratorzy rysowani na niebiesko,
+metryka „czas powrotu" w `StatsCollector` + wykres. Pomiar (4 ziarna, okno
+120–180 s, otwarte pole) potwierdził dobór 10%:
+
+| % eksploratorów | śr. czas powrotu | dostarczone/min |
+|----------------:|-----------------:|----------------:|
+| 0%              | 29.6 s           | 128             |
+| **10%**         | **25.3 s**       | **139**         |
+| 30%             | 48.2 s           | 58              |
+
+10% skraca powrót (~−14%) i podnosi przepływ (~+8%); 30% to za dużo (mrówki nie
+trzymają szlaku, kolonia traci spójność). Badanie powtórzysz przez
+`python -m experiments.benchmark --param explorer_ratio --values 0 0.1 0.3`.
+
 ### Etap 10 — debug: powrót inną trasą niż dojście (weryfikacja)
 
 **Problem (zaobserwowany):** mrówka idąca do jedzenia po szlaku feromonowym czasem
@@ -222,7 +254,7 @@ które przeniosłoby ruch na krótszą trasę.
 2. `ReturningState.on_enter` ustawia kurs **wprost na gniazdo**; jeśli szlak HOME
    przy jedzeniu jest słaby/rozwidlony, czujniki mogą złapać inną gałąź i poprowadzić
    mrówkę naokoło.
-3. Limit skrętu (`ant_max_turn`) przy ~180° zawróceniu na jedzeniu może powodować
+3. Limit skrętu (`turn_radius`) przy ~180° zawróceniu na jedzeniu może powodować
    „okrążanie" zamiast zawrotu.
 4. Artefakt gradientu HOME w pobliżu jedzenia (pętla/stary depozyt) wskazujący zły
    kierunek.
@@ -234,3 +266,23 @@ które przeniosłoby ruch na krótszą trasę.
 - Werdykt: jeśli błąd — rozważyć fix (np. start powrotu z uwzględnieniem kierunku,
   którym mrówka przyszła; spójniejszy gradient HOME), jeśli cecha — opisać i ew.
   zredukować parametrami.
+
+**Werdykt: to był błąd, naprawiony.** Przyczyny:
+1. Depozyt sumowany co klatkę natychmiast nasycał komórki do 255, więc gradient
+   nie istniał. Teraz komórka przyjmuje silniejszą z wartości.
+2. Trzy czujniki patrzą do przodu, więc mrówka idąca szlakiem w złą stronę nie miała
+   powodu zawrócić. Dodano słabą pamięć kierunku do gniazda (`home_vector_weight`).
+3. „Wzrok" mierzono do środka celu, więc źródło (promień 34 px, zasięg 36 px) było
+   widoczne dopiero z 2 px. Teraz liczy się odległość do brzegu.
+
+Pomiar (6–8 ziaren, okno 50–100 s; *objazd* = droga powrotu / linia prosta):
+
+| Wariant | otwarte pole: dostarcz./min | objazd | ściana: dostarcz./min | objazd |
+|---------|----------------------------:|-------:|----------------------:|-------:|
+| przed poprawkami                | 13  | 4,9 | 7  | 5,3 |
+| po, `home_vector_weight = 0`    | 126 | 2,4 | 7  | 5,9 |
+| **po, 0,25 (domyślnie)**        | **319** | **1,04** | **95** | **1,9** |
+| po, 0,5                         | 323 | 1,02 | 63 | 3,0 |
+
+Ograniczenie: bardzo długa ściana (ok. 450 px) w poprzek trasy nadal niemal
+zatrzymuje dostawy.

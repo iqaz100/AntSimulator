@@ -16,7 +16,7 @@ from antsim.core.vector import Vec2
 from antsim.pheromones.grid import PheromoneGrid
 
 
-def wander(heading: Vec2) -> Vec2:
+def wander() -> Vec2:
     """Losowy, jednostkowy szum dorzucany do kierunku (delikatne błądzenie)."""
     return Vec2.from_angle(random.uniform(0.0, 2.0 * math.pi))
 
@@ -38,18 +38,25 @@ def follow_pheromone(
     Zwraca (kierunek, siła). Mrówka skręca ku najsilniejszemu sygnałowi; gdy
     środek jest najmocniejszy — idzie prosto. To klasyczny, stabilny mechanizm.
     """
-    left_dir = heading.rotated(cfg.sensor_angle)
-    right_dir = heading.rotated(-cfg.sensor_angle)
+    # Gorąca ścieżka (3 próbki × każda mrówka × klatka) — liczona na floatach,
+    # bez tworzenia pośrednich wektorów.
+    px, py = position
+    hx, hy = heading
+    cos_a = math.cos(cfg.sensor_angle)
+    sin_a = math.sin(cfg.sensor_angle)
+    distance = cfg.sensor_distance
+    left_x, left_y = hx * cos_a - hy * sin_a, hx * sin_a + hy * cos_a
+    right_x, right_y = hx * cos_a + hy * sin_a, hy * cos_a - hx * sin_a
 
-    center = _sample_at(grid, layer, position + heading * cfg.sensor_distance)
-    left = _sample_at(grid, layer, position + left_dir * cfg.sensor_distance)
-    right = _sample_at(grid, layer, position + right_dir * cfg.sensor_distance)
+    center = grid.sample(layer, px + hx * distance, py + hy * distance)
+    left = grid.sample(layer, px + left_x * distance, py + left_y * distance)
+    right = grid.sample(layer, px + right_x * distance, py + right_y * distance)
 
     if center >= left and center >= right:
         return heading, center
     if left >= right:
-        return left_dir, left
-    return right_dir, right
+        return Vec2(left_x, left_y), left
+    return Vec2(right_x, right_y), right
 
 
 def strongest_trail_direction(

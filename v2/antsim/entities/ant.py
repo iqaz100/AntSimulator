@@ -11,6 +11,7 @@ import math
 import random
 from typing import TYPE_CHECKING
 
+from antsim.behavior.profiles import FORAGER, AntProfile
 from antsim.core.vector import Vec2, wrap_to_pi
 
 if TYPE_CHECKING:
@@ -19,12 +20,13 @@ if TYPE_CHECKING:
 
 
 class Ant:
-    def __init__(self, position: Vec2, state: "AntState") -> None:
+    def __init__(self, position: Vec2, state: "AntState", profile: AntProfile = FORAGER) -> None:
         self.position = position
         self.heading = Vec2.from_angle(random.uniform(0.0, 2.0 * math.pi))
         self.has_food = False
         self.time_since_goal = 0.0
         self.state = state
+        self.profile = profile
 
     def set_state(self, state: "AntState", world: "World") -> None:
         self.state = state
@@ -41,7 +43,10 @@ class Ant:
         current_angle = self.heading.angle()
         diff = wrap_to_pi(target_angle - current_angle)
 
-        max_step = cfg.ant_max_turn * dt
+        # Limit skrętu wynikający ze stałego promienia: dθ = przebyta droga / promień.
+        # Dzięki temu mrówka zakręca tak samo ciasno przy każdej prędkości
+        # (przy stałym kącie/s szybkie mrówki orbitowałyby wokół gniazda).
+        max_step = (cfg.ant_speed * dt) / cfg.turn_radius
         diff = max(-max_step, min(max_step, diff))
         self.heading = Vec2.from_angle(current_angle + diff)
 
@@ -51,16 +56,16 @@ class Ant:
             max(0.0, min(cfg.width, target.x)),
             max(0.0, min(cfg.height, target.y)),
         )
-        self.position = self._resolve_obstacles(clamped, step, world)
+        self.position = self._resolve_obstacles(clamped, world)
 
-    def _resolve_obstacles(self, target: Vec2, step: Vec2, world: "World") -> Vec2:
+    def _resolve_obstacles(self, target: Vec2, world: "World") -> Vec2:
         """Nie pozwala wejść w przeszkodę; próbuje ślizgu po jednej osi."""
         if not world.point_in_obstacle(target):
             return target
-        slide_x = Vec2(self.position.x + step.x, self.position.y)
+        slide_x = Vec2(target.x, self.position.y)
         if not world.point_in_obstacle(slide_x):
             return slide_x
-        slide_y = Vec2(self.position.x, self.position.y + step.y)
+        slide_y = Vec2(self.position.x, target.y)
         if not world.point_in_obstacle(slide_y):
             return slide_y
         return self.position  # całkiem zablokowana — zostaje, kurs i tak się zmienia

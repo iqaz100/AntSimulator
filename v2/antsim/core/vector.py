@@ -1,18 +1,18 @@
 """Lekki, niezmienny wektor 2D (value object).
 
 Używany w całej warstwie modelu zamiast luźnych par (x, y). Niezmienność
-(frozen dataclass) chroni przed przypadkowymi efektami ubocznymi przy
-współdzieleniu pozycji między obiektami.
+chroni przed przypadkowymi efektami ubocznymi przy współdzieleniu pozycji między
+obiektami. ``NamedTuple`` tworzy się wyraźnie szybciej niż zamrożona dataclass,
+a wektory powstają tu tysiącami na klatkę.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from typing import NamedTuple
 
 
-@dataclass(frozen=True)
-class Vec2:
+class Vec2(NamedTuple):
     x: float = 0.0
     y: float = 0.0
 

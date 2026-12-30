@@ -26,11 +26,13 @@ class SimulationConfig:
     # --- Kolonia ---
     ant_count: int = 120
     nest_radius: float = 26.0
+    explorer_ratio: float = 0.10  # odsetek mrówek-eksploratorów (reszta to robotnice)
 
     # --- Ruch mrówki ---
     ant_speed: float = 55.0          # px/s
-    ant_max_turn: float = 7.0        # maksymalna prędkość skrętu [rad/s]
-    perception_radius: float = 36.0  # zasięg "wzroku" (jedzenie, gniazdo)
+    turn_radius: float = 8.0         # min. promień skrętu [px] — niezależny od prędkości,
+                                     # dzięki czemu mrówka zakręca równie ciasno przy 55 i 1000 px/s
+    perception_radius: float = 36.0  # zasięg "wzroku" liczony do brzegu celu
 
     # Wagi składowych pożądanego kierunku (steering).
     # Wszystkie składane w JEDEN wektor na klatkę -> brak "walki o kąt" jak w v1.
@@ -38,6 +40,8 @@ class SimulationConfig:
     wander_weight: float = 0.18      # losowy szum błądzenia
     pheromone_weight: float = 1.6    # podążanie za feromonem
     seek_weight: float = 3.2         # dojście do widocznego celu
+    home_vector_weight: float = 0.25 # pamięć kierunku do gniazda (tylko powrót); więcej
+                                     # = gorsze omijanie ścian (pomiar w README, Etap 10)
     avoid_weight: float = 4.5        # omijanie krawędzi / przeszkód
 
     # --- Sensory feromonowe (3 czujniki: lewo / środek / prawo) ---
@@ -56,7 +60,7 @@ class SimulationConfig:
     cell_size: int = 4               # rozmiar komórki siatki [px]
     evaporation: float = 0.12        # frakcja odparowania na sekundę
     diffusion: float = 0.04          # współczynnik rozmycia na sekundę (0 = brak)
-    deposit_amount: float = 220.0    # siła świeżego depozytu
+    deposit_amount: float = 220.0    # siła śladu tuż przy celu (dalej słabnie)
     deposit_max: float = 255.0       # górne ograniczenie (mapuje się na kolor)
     deposit_decay_time: float = 28.0 # po tylu s od "celu" depozyt spada do zera
 
@@ -65,7 +69,7 @@ class SimulationConfig:
     obstacle_place_size: float = 56.0       # bok przeszkody stawianej myszką [px]
 
     # --- Jedzenie ---
-    food_source_count: int = 3
+    food_source_count: int = 1
     food_amount: int = 1200
     food_radius: float = 34.0
     food_min_distance_from_nest: float = 240.0
@@ -87,3 +91,7 @@ class SimulationConfig:
             raise ValueError("ant_count nie może być ujemne")
         if not 0.0 <= self.trail_rejoin_chance <= 1.0:
             raise ValueError("trail_rejoin_chance musi być w zakresie [0, 1]")
+        if not 0.0 <= self.explorer_ratio <= 1.0:
+            raise ValueError("explorer_ratio musi być w zakresie [0, 1]")
+        if self.turn_radius <= 0:
+            raise ValueError("turn_radius musi być dodatni")

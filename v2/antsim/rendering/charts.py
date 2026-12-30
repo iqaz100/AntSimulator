@@ -66,8 +66,9 @@ class ChartPanel:
         self._charts: list[tuple[str, Callable[[list], list[float]], tuple, str]] = [
             ("Dostarczone /min", lambda h: [s.rate_per_min for s in h], (120, 220, 120), "{:.0f}"),
             ("Populacja", lambda h: [float(s.population) for s in h], (120, 170, 240), "{:.0f}"),
-            ("Lacznie jedzenia", lambda h: [float(s.cumulative_food) for s in h], (240, 210, 110), "{:.0f}"),
-            ("Wydajnosc /mrowke", lambda h: [s.efficiency for s in h], (240, 150, 90), "{:.2f}"),
+            ("Łącznie jedzenia", lambda h: [float(s.cumulative_food) for s in h], (240, 210, 110), "{:.0f}"),
+            ("Wydajność /mrówkę", lambda h: [s.efficiency for s in h], (240, 150, 90), "{:.2f}"),
+            ("Powrót do gniazda [s]", lambda h: [s.avg_return_time for s in h], (200, 140, 230), "{:.1f}"),
         ]
 
     def draw(self, surface: pygame.Surface) -> None:

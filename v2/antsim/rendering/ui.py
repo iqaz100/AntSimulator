@@ -120,7 +120,7 @@ class ControlPanel:
         cfg = self.config
         sim = self.simulation
         world = sim.world
-        grid = world.pheromones
+        grid = world.pheromones  # resize() podmienia siatkę -> panel jest wtedy budowany od nowa
 
         x = cfg.width - self.WIDTH - self.PAD
         self._top = 44
@@ -138,12 +138,14 @@ class ControlPanel:
             self.widgets.append(Toggle(pygame.Rect(x, y, self.WIDTH, 26), label, getter, setter))
             y += 28
 
-        slider("Mrowki", lambda: len(world.ants), lambda v: sim.set_population(int(v)), 0, 400, "{:.0f}")
-        slider("Predkosc", lambda: cfg.ant_speed, lambda v: setattr(cfg, "ant_speed", v), 10, 140, "{:.0f}")
+        slider("Mrówki", lambda: len(world.ants), lambda v: sim.set_population(int(v)), 0, 400, "{:.0f}")
+        slider("Eksploratorzy %", lambda: cfg.explorer_ratio * 100, lambda v: sim.set_explorer_ratio(v / 100.0), 0, 100, "{:.0f}")
+        slider("Prędkość", lambda: cfg.ant_speed, lambda v: setattr(cfg, "ant_speed", v), 0, 1000, "{:.0f}")
         slider("Parowanie", lambda: grid.evaporation, lambda v: setattr(grid, "evaporation", v), 0.0, 0.5)
         slider("Dyfuzja", lambda: grid.diffusion, lambda v: setattr(grid, "diffusion", v), 0.0, 0.3)
-        slider("Sila feromonu", lambda: cfg.deposit_amount, lambda v: setattr(cfg, "deposit_amount", v), 0, 255, "{:.0f}")
+        slider("Siła feromonu", lambda: cfg.deposit_amount, lambda v: setattr(cfg, "deposit_amount", v), 0, 255, "{:.0f}")
         slider("Waga feromonu", lambda: cfg.pheromone_weight, lambda v: setattr(cfg, "pheromone_weight", v), 0.0, 3.0)
+        slider("Pamięć kierunku", lambda: cfg.home_vector_weight, lambda v: setattr(cfg, "home_vector_weight", v), 0.0, 1.0)
         slider("Trzymanie szlaku", lambda: cfg.trail_rejoin_chance, lambda v: setattr(cfg, "trail_rejoin_chance", v), 0.0, 1.0)
         toggle("Feromony (P)", lambda: cfg.show_pheromones, lambda b: setattr(cfg, "show_pheromones", b))
         toggle("Kierunek (H)", lambda: cfg.show_heading, lambda b: setattr(cfg, "show_heading", b))
