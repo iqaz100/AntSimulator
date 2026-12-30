@@ -24,9 +24,10 @@ Przykłady:
 from __future__ import annotations
 
 import argparse
+import multiprocessing
 import os
 import sys
-from dataclasses import replace
+from dataclasses import fields, replace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -74,9 +75,15 @@ def main() -> None:
                         help="długość przebiegu w sekundach symulacji")
     parser.add_argument("--warmup", type=float, default=120.0,
                         help="początek okna pomiaru stanu ustalonego [s]")
+    parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2),
+                        help="liczba równoległych procesów (domyślnie połowa rdzeni)")
     args = parser.parse_args()
 
-    if not hasattr(defaults, args.param):
+    if args.seeds < 1 or args.jobs < 1:
+        parser.error("--seeds i --jobs muszą być dodatnie")
+    if not 0.0 <= args.warmup < args.duration:
+        parser.error("wymagane 0 <= warmup < duration")
+    if args.param not in {field.name for field in fields(SimulationConfig)}:
         parser.error(f"SimulationConfig nie ma pola '{args.param}'")
 
     seeds = list(range(1, args.seeds + 1))
@@ -88,18 +95,20 @@ def main() -> None:
     print(header)
     print("-" * len(header))
 
-    for raw in args.values:
-        value = _coerce(reference, raw)
-        config = replace(defaults, **{args.param: value})
-        steady_runs = []
-        total_runs = []
-        for seed in seeds:
-            steady, total = run_once(config, seed, args.warmup, args.duration)
-            steady_runs.append(steady)
-            total_runs.append(total)
-        avg_steady = sum(steady_runs) / len(steady_runs)
-        avg_total = sum(total_runs) / len(total_runs)
-        print(f"{str(value):>18} | {avg_steady:21.1f} | {avg_total:14.1f}")
+    values = [_coerce(reference, raw) for raw in args.values]
+    tasks = [
+        (replace(defaults, **{args.param: value}), seed, args.warmup, args.duration)
+        for value in values for seed in seeds
+    ]
+    # Przebiegi są niezależne i mają własne ziarna, więc wynik nie zależy od --jobs.
+    with multiprocessing.Pool(min(args.jobs, len(tasks) or 1)) as pool:
+        results = pool.starmap(run_once, tasks, chunksize=1)
+
+    for index, value in enumerate(values):
+        runs = results[index * len(seeds):(index + 1) * len(seeds)]
+        avg_steady = sum(steady for steady, _ in runs) / len(runs)
+        avg_total = sum(total for _, total in runs) / len(runs)
+        print(f"{str(value):>18} | {avg_steady:24.1f} | {avg_total:14.1f}")
 
 
 if __name__ == "__main__":

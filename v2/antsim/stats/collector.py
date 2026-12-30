@@ -38,6 +38,7 @@ class StatsCollector:
         self._last_avg_return = 0.0
         events.subscribe("food_picked", self._on_food_picked)
         events.subscribe("food_delivered", self._on_food_delivered)
+        events.subscribe("ant_removed", self._on_ant_removed)
 
     def _on_food_picked(self, ant=None, **_payload) -> None:
         if ant is not None:
@@ -48,6 +49,10 @@ class StatsCollector:
         picked_at = self._pick_time.pop(id(ant), None) if ant is not None else None
         if picked_at is not None:
             self._return_times.append(self.elapsed_time - picked_at)
+
+    def _on_ant_removed(self, ant, **_payload) -> None:
+        # Bez tego nowa mrówka z tym samym id() odziedziczyłaby stary czas.
+        self._pick_time.pop(id(ant), None)
 
     def tick(self, dt: float, world) -> None:
         self.elapsed_time += dt

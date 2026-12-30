@@ -32,7 +32,7 @@ class SimulationConfig:
     ant_speed: float = 55.0          # px/s
     turn_radius: float = 8.0         # min. promień skrętu [px] — niezależny od prędkości,
                                      # dzięki czemu mrówka zakręca równie ciasno przy 55 i 1000 px/s
-    perception_radius: float = 36.0  # zasięg "wzroku" (jedzenie, gniazdo)
+    perception_radius: float = 36.0  # zasięg "wzroku" liczony do brzegu celu
 
     # Wagi składowych pożądanego kierunku (steering).
     # Wszystkie składane w JEDEN wektor na klatkę -> brak "walki o kąt" jak w v1.
@@ -40,6 +40,8 @@ class SimulationConfig:
     wander_weight: float = 0.18      # losowy szum błądzenia
     pheromone_weight: float = 1.6    # podążanie za feromonem
     seek_weight: float = 3.2         # dojście do widocznego celu
+    home_vector_weight: float = 0.25 # pamięć kierunku do gniazda (tylko powrót); więcej
+                                     # = gorsze omijanie ścian (pomiar w README, Etap 10)
     avoid_weight: float = 4.5        # omijanie krawędzi / przeszkód
 
     # --- Sensory feromonowe (3 czujniki: lewo / środek / prawo) ---
@@ -58,7 +60,7 @@ class SimulationConfig:
     cell_size: int = 4               # rozmiar komórki siatki [px]
     evaporation: float = 0.12        # frakcja odparowania na sekundę
     diffusion: float = 0.04          # współczynnik rozmycia na sekundę (0 = brak)
-    deposit_amount: float = 220.0    # siła świeżego depozytu
+    deposit_amount: float = 220.0    # siła śladu tuż przy celu (dalej słabnie)
     deposit_max: float = 255.0       # górne ograniczenie (mapuje się na kolor)
     deposit_decay_time: float = 28.0 # po tylu s od "celu" depozyt spada do zera
 

@@ -7,6 +7,8 @@ Nie wie nic o pygame ani o renderowaniu.
 
 from __future__ import annotations
 
+import math
+
 from antsim.core.events import EventBus
 from antsim.core.vector import Vec2
 from antsim.entities.food import Food
@@ -38,14 +40,32 @@ class World:
         return any(obstacle.contains(point) for obstacle in self.obstacles)
 
     def nearest_food(self, position: Vec2, radius: float) -> Food | None:
-        """Najbliższe niepuste źródło jedzenia w zasięgu ``radius`` (lub None)."""
+        """Najbliższe niepuste źródło, którego *brzeg* jest w zasięgu ``radius``."""
         best: Food | None = None
-        best_distance_sq = radius * radius
+        best_distance = radius
         for food in self.foods:
             if food.is_empty():
                 continue
-            distance_sq = position.distance_sq_to(food.position)
-            if distance_sq <= best_distance_sq:
-                best_distance_sq = distance_sq
+            distance = position.distance_to(food.position) - food.radius
+            if distance <= best_distance:
+                best_distance = distance
                 best = food
         return best
+
+    def nearest_free_point(self, point: Vec2) -> Vec2:
+        """Najbliższe (w przybliżeniu) miejsce na planszy poza przeszkodami.
+
+        Przeszukuje coraz większe okręgi wokół punktu. Gdy wolnego miejsca nie ma,
+        zwraca punkt wejściowy.
+        """
+        if not self.point_in_obstacle(point):
+            return point
+        width, height = self.config.width, self.config.height
+        step = 4.0
+        for ring in range(1, int(math.hypot(width, height) / step) + 1):
+            for i in range(16):
+                candidate = point + Vec2.from_angle(math.pi / 8.0 * i, ring * step)
+                if (0.0 <= candidate.x <= width and 0.0 <= candidate.y <= height
+                        and not self.point_in_obstacle(candidate)):
+                    return candidate
+        return point

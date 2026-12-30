@@ -12,6 +12,8 @@ osobnych obiektów-kropli z v1 (która dawała przeszukiwanie O(n^2)).
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 
@@ -29,8 +31,9 @@ class PheromoneGrid:
         max_value: float,
     ) -> None:
         self.cell_size = cell_size
-        self.cols = max(1, width // cell_size)
-        self.rows = max(1, height // cell_size)
+        # Zaokrąglenie w górę — siatka pokrywa też niepełny pasek przy krawędzi.
+        self.cols = max(1, math.ceil(width / cell_size))
+        self.rows = max(1, math.ceil(height / cell_size))
         self.evaporation = evaporation
         self.diffusion = diffusion
         self.max_value = max_value
@@ -44,17 +47,23 @@ class PheromoneGrid:
         return 0 <= row < self.rows and 0 <= col < self.cols
 
     def deposit(self, layer: int, x: float, y: float, amount: float) -> None:
-        """Dodaje feromon w komórce zawierającej punkt (x, y)."""
+        """Odświeża feromon w komórce z punktem (x, y) do poziomu ``amount``.
+
+        Zostaje wartość większa (stara lub nowa), a nie suma. Sumowanie co klatkę
+        nasycało komórkę do ``max_value`` niezależnie od siły śladu, co kasowało
+        gradient prowadzący do celu i uzależniało wynik od liczby FPS.
+        """
         row, col = self._to_cell(x, y)
         if self._in_bounds(row, col):
-            value = self.grid[layer, row, col] + amount
-            self.grid[layer, row, col] = min(value, self.max_value)
+            value = min(amount, self.max_value)
+            if value > self.grid.item(layer, row, col):
+                self.grid[layer, row, col] = value
 
     def sample(self, layer: int, x: float, y: float) -> float:
         """Zwraca natężenie feromonu w punkcie (x, y); poza siatką -> 0."""
         row, col = self._to_cell(x, y)
         if self._in_bounds(row, col):
-            return float(self.grid[layer, row, col])
+            return self.grid.item(layer, row, col)
         return 0.0
 
     def update(self, dt: float) -> None:
@@ -68,14 +77,15 @@ class PheromoneGrid:
         self.grid *= retain
 
     def _diffuse(self, dt: float) -> None:
-        amount = min(1.0, self.diffusion * dt)
-        neighbors = (
-            np.roll(self.grid, 1, axis=1)
-            + np.roll(self.grid, -1, axis=1)
-            + np.roll(self.grid, 1, axis=2)
-            + np.roll(self.grid, -1, axis=2)
-        ) * 0.25
-        self.grid = self.grid * (1.0 - amount) + neighbors * amount
+        """Wymiana z czterema sąsiadami; przez krawędź planszy nic nie przepływa."""
+        share = min(1.0, self.diffusion * dt) * 0.25
+        grid = self.grid
+        flow_y = (grid[:, 1:, :] - grid[:, :-1, :]) * share
+        flow_x = (grid[:, :, 1:] - grid[:, :, :-1]) * share
+        grid[:, :-1, :] += flow_y
+        grid[:, 1:, :] -= flow_y
+        grid[:, :, :-1] += flow_x
+        grid[:, :, 1:] -= flow_x
 
     def clear(self) -> None:
         self.grid.fill(0.0)

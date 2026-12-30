@@ -93,10 +93,10 @@ class Renderer:
 
     def _draw_hud(self, world: World, fps: float) -> None:
         text = (
-            f"Mrowki: {len(world.ants)}  |  Jedzenie w gniezdzie: {world.nest.food_stored}"
+            f"Mrówki: {len(world.ants)}  |  Jedzenie w gnieździe: {world.nest.food_stored}"
             f"  |  Przeszkody: {len(world.obstacles)}  |  FPS: {fps:4.0f}"
         )
         self.surface.blit(self.font.render(text, True, _TEXT_COLOR), (10, 10))
 
-        hint = "LPM: jedzenie  PPM: przeszkoda  SPACJA: +mrowki  R: przeszkody  C: feromony  TAB: panel  F11: pelny ekran"
+        hint = "LPM: jedzenie  PPM: przeszkoda  SPACJA: +mrówki  R: przeszkody  C: feromony  TAB: panel  F11: pełny ekran"
         self.surface.blit(self.font.render(hint, True, _HINT_COLOR), (10, self.config.height - 26))

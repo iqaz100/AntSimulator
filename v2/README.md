@@ -35,7 +35,7 @@ Sterowanie:
 
 Panel sterowania (prawy górny róg, `TAB` chowa) pozwala zmieniać na żywo: liczbę
 mrówek, **% eksploratorów**, prędkość mrówek (0–1000 px/s), parowanie i dyfuzję
-feromonów, siłę i wagę feromonu oraz „trzymanie szlaku", a także przełączać warstwy
+feromonów, siłę i wagę feromonu, **pamięć kierunku** do gniazda oraz „trzymanie szlaku", a także przełączać warstwy
 feromonów i wskaźnik kierunku.
 
 Wykresy w czasie (lewy dolny róg, `S` chowa) pokazują: tempo dostarczeń na minutę,
@@ -63,7 +63,12 @@ Zachowanie opisuje **maszyna stanów**:
 
 Mrówka wykrywa feromon **trzema czujnikami** (lewo / środek / prawo) i skręca ku
 najsilniejszemu sygnałowi. Siła zostawianego śladu maleje z czasem od ostatniego
-celu — dzięki temu powstaje gradient prowadzący do źródła.
+celu — dzięki temu powstaje gradient prowadzący do źródła. Kolejne przejścia
+*odświeżają* komórkę do silniejszej z wartości, a nie sumują się (suma nasycała
+siatkę i kasowała gradient).
+
+Wracająca mrówka ma też słabą **pamięć kierunku** do gniazda
+(`home_vector_weight`) — odpowiednik integracji drogi u prawdziwych mrówek.
 
 Feromony żyją na **siatce numpy** (dwie warstwy). Co krok parują (zanikają) i
 opcjonalnie dyfundują (rozmycie).
@@ -105,20 +110,21 @@ python run_tests.py        # wbudowany runner (bez zależności)
 python -m pytest           # alternatywnie, jeśli masz pytest
 ```
 
-37 testów pokrywa czystą logikę: wektory, siatkę feromonów, steering, maszynę
+Testy pokrywają czystą logikę: wektory, siatkę feromonów, steering, maszynę
 stanów, przeszkody, UI, statystyki oraz przebieg integracyjny (niezmienniki:
 mrówki w granicach planszy i poza przeszkodami).
 
 ## Wydajność
 
 Symulacja i render są rozdzielone; model jest tani, a koszt rośnie liniowo z
-liczbą mrówek. Pomiar (pełna klatka: krok + render, okno 1200×800):
+liczbą mrówek. Pomiar (pełna klatka: krok + render, okno 1200×800,
+6 przeszkód, wykresy i panel włączone):
 
 | Mrówki | ms / klatkę | ~FPS |
 |-------:|------------:|-----:|
-| 120    | 4.0         | 249  |
-| 400    | 9.0         | 111  |
-| 800    | 16.0        | 63   |
+| 120    | 4.8         | 209  |
+| 400    | 9.3         | 108  |
+| 800    | 15.3        | 65   |
 
 Siatka feromonów (parowanie + dyfuzja, wektorowo w numpy) to ~0.4 ms/klatkę i nie
 jest wąskim gardłem. Pętla jest ograniczona do `fps` z konfiguracji.
@@ -158,9 +164,13 @@ python -m experiments.benchmark --param ant_count --values 60 120 240 --duration
 ```
 
 Parametry: `--param` (dowolne pole `SimulationConfig`), `--values` (lista wartości
-do porównania), `--seeds`, `--duration`, `--warmup`.
+do porównania), `--seeds`, `--duration`, `--warmup`, `--jobs` (procesy równoległe,
+domyślnie połowa rdzeni; nie wpływa na wynik).
 
 ### Przykładowy wynik (10 ziaren)
+
+> Liczby tutaj i w tabeli Etapu 9 pochodzą sprzed poprawek modelu z Etapu 10 —
+> wartości bezwzględne są dziś inne.
 
 ```
 trail_rejoin_chance | przeplyw [dostarcz./min] | calosc @240s
@@ -185,7 +195,7 @@ stąd domyślna wartość `1.0`.
 - [ ] Etap 7 — życie kolonii (głód, narodziny, drapieżniki) — *pominięty na życzenie*
 - [x] Etap 8 — wydajność, hardening, dokumentacja
 - [x] Etap 9 — eksploratorzy vs. szlak: optymalizacja (skracanie) tras
-- [ ] Etap 10 — debug: powrót inną trasą niż dojście (weryfikacja błędu)
+- [x] Etap 10 — debug: powrót inną trasą niż dojście (błąd potwierdzony i naprawiony)
 
 ### Etap 9 — eksploratorzy vs. mrówki podążające szlakiem (optymalizacja tras)
 
@@ -256,3 +266,23 @@ trzymają szlaku, kolonia traci spójność). Badanie powtórzysz przez
 - Werdykt: jeśli błąd — rozważyć fix (np. start powrotu z uwzględnieniem kierunku,
   którym mrówka przyszła; spójniejszy gradient HOME), jeśli cecha — opisać i ew.
   zredukować parametrami.
+
+**Werdykt: to był błąd, naprawiony.** Przyczyny:
+1. Depozyt sumowany co klatkę natychmiast nasycał komórki do 255, więc gradient
+   nie istniał. Teraz komórka przyjmuje silniejszą z wartości.
+2. Trzy czujniki patrzą do przodu, więc mrówka idąca szlakiem w złą stronę nie miała
+   powodu zawrócić. Dodano słabą pamięć kierunku do gniazda (`home_vector_weight`).
+3. „Wzrok" mierzono do środka celu, więc źródło (promień 34 px, zasięg 36 px) było
+   widoczne dopiero z 2 px. Teraz liczy się odległość do brzegu.
+
+Pomiar (6–8 ziaren, okno 50–100 s; *objazd* = droga powrotu / linia prosta):
+
+| Wariant | otwarte pole: dostarcz./min | objazd | ściana: dostarcz./min | objazd |
+|---------|----------------------------:|-------:|----------------------:|-------:|
+| przed poprawkami                | 13  | 4,9 | 7  | 5,3 |
+| po, `home_vector_weight = 0`    | 126 | 2,4 | 7  | 5,9 |
+| **po, 0,25 (domyślnie)**        | **319** | **1,04** | **95** | **1,9** |
+| po, 0,5                         | 323 | 1,02 | 63 | 3,0 |
+
+Ograniczenie: bardzo długa ściana (ok. 450 px) w poprzek trasy nadal niemal
+zatrzymuje dostawy.

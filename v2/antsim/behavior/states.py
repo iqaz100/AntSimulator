@@ -68,33 +68,41 @@ class AntState:
             cfg.deposit_amount * factor,
         )
 
-    def _compose_direction(self, ant: "Ant", world: "World", seek_target: Vec2 | None) -> Vec2:
+    def _compose_direction(self, ant: "Ant", world: "World", seek_target: Vec2 | None,
+                           home_vector: Vec2 | None = None) -> Vec2:
         """Składa składowe sterowania w jeden pożądany kierunek (znormalizowany)."""
         cfg = world.config
         profile = ant.profile
-        desired = ant.heading * cfg.momentum_weight
-        desired = desired + steering.wander(ant.heading) * (cfg.wander_weight * profile.wander_mult)
+        contributions = [
+            (ant.heading, cfg.momentum_weight),
+            (steering.wander(), cfg.wander_weight * profile.wander_mult),
+        ]
 
         ph_dir, ph_strength = steering.follow_pheromone(
             world.pheromones, self.sense_layer, ant.position, ant.heading, cfg
         )
         if ph_strength > cfg.pheromone_sense_threshold:
-            weight = cfg.pheromone_weight * profile.pheromone_mult * min(1.0, ph_strength / cfg.deposit_max)
-            desired = desired + ph_dir * weight
+            strength = min(1.0, ph_strength / cfg.deposit_max)
+            contributions.append((ph_dir, cfg.pheromone_weight * profile.pheromone_mult * strength))
 
         if seek_target is not None:
-            desired = desired + steering.seek(ant.position, seek_target) * cfg.seek_weight
+            contributions.append((steering.seek(ant.position, seek_target), cfg.seek_weight))
+        if home_vector is not None:
+            contributions.append((home_vector, cfg.home_vector_weight))
 
         edge = steering.avoid_edges(ant.position, cfg.width, cfg.height, cfg.perception_radius)
-        desired = desired + edge * cfg.avoid_weight
-
+        contributions.append((edge, cfg.avoid_weight))
         if world.obstacles:
             obstacle_push = steering.avoid_obstacles(
                 ant.position, world.obstacles, cfg.obstacle_avoid_lookahead
             )
-            desired = desired + obstacle_push * cfg.avoid_weight
+            contributions.append((obstacle_push, cfg.avoid_weight))
 
-        result = desired.normalized()
+        total_x = total_y = 0.0
+        for (x, y), weight in contributions:
+            total_x += x * weight
+            total_y += y * weight
+        result = Vec2(total_x, total_y).normalized()
         return result if result.length_sq() > 0.0 else ant.heading
 
 
@@ -155,8 +163,13 @@ class ReturningState(AntState):
             ant.set_state(SearchingState(), world)
             return
 
-        within_sight = ant.position.distance_to(nest.position) < world.config.perception_radius
+        sight_range = world.config.perception_radius + nest.radius
+        within_sight = ant.position.distance_to(nest.position) < sight_range
         seek_target = nest.position if within_sight else None
-        desired = self._compose_direction(ant, world, seek_target)
+        # Integracja drogi: prawdziwe mrówki pamiętają przybliżony kierunek gniazda.
+        # Sam feromon nie mówi, w którą stronę szlaku iść, więc bez tej składowej
+        # mrówki potrafiły wracać okrężną trasą lub oddalać się od gniazda.
+        home_vector = steering.seek(ant.position, nest.position)
+        desired = self._compose_direction(ant, world, seek_target, home_vector)
         self._deposit_trail(ant, world)
         ant.move(desired, world, dt)
